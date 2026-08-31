@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <title>PDF Page Analyzer</title>
+
+
+    <style>
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #f4f6f8;
+            color: #222;
+        }
+
+        .container {
+            width: 94%;
+            max-width: 1400px;
+            margin: 35px auto;
+        }
+
+        h1 {
+            text-align: center;
+            margin-bottom: 8px;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+        }
+
+
+        /* ==============================
+           Upload
+        ============================== */
+
+        .upload-box {
+            background: white;
+            border-radius: 12px;
+            padding: 30px;
+            text-align: center;
+            box-shadow: 0 3px 12px rgba(0,0,0,0.08);
+        }
+
+        input[type="file"] {
+            margin: 20px 0;
+        }
+
+        button {
+            display: block;
+            margin: 10px auto;
+            padding: 12px 25px;
+            border: none;
+            border-radius: 7px;
+            background: #2563eb;
+            color: white;
+            font-size: 16px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #1d4ed8;
+        }
+
+        button:disabled {
+            background: #999;
+            cursor: not-allowed;
+        }
+
+
+        /* ==============================
+           Status
+        ============================== */
+
+        #status {
+            text-align: center;
+            margin: 20px 0;
+            font-weight: bold;
+        }
+
+
+        /* ==============================
+           Progress
+        ============================== */
+
+        .progress-container {
+            display: none;
+            margin: 20px 0;
+        }
+
+        .progress-bar-background {
+            width: 100%;
+            height: 10px;
+            background: #ddd;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        .progress-bar {
+            height: 100%;
+            width: 0%;
+            background: #2563eb;
+            transition: width 0.3s;
+        }
+
+
+        /* ==============================
+           Results
+        ============================== */
+
+        #results {
+            margin-top: 30px;
+        }
+
+        .page-card {
+            background: white;
+            margin-bottom: 30px;
+            border-radius: 12px;
+            box-shadow: 0 3px 12px rgba(0,0,0,0.08);
+            overflow: hidden;
+        }
+
+
+        /* ==============================
+           Page title
+        ============================== */
+
+        .page-title {
+            font-size: 20px;
+            font-weight: bold;
+            padding: 18px 22px;
+            border-bottom: 1px solid #ddd;
+            background: #fafafa;
+        }
+
+
+        /* ==============================
+           Status badge
+        ============================== */
+
+        .status-badge {
+            display: inline-block;
+            margin-left: 10px;
+            padding: 4px 9px;
+            border-radius: 5px;
+            font-size: 13px;
+            font-weight: normal;
+            background: #dcfce7;
+            color: #166534;
+        }
+
+
+        /* ==============================
+           Two columns
+        ============================== */
+
+        .page-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+        }
+
+
+        /* ==============================
+           Image
+        ============================== */
+
+        .image-container {
+            padding: 20px;
+            border-right: 1px solid #ddd;
+            background: #f9fafb;
+            text-align: center;
+        }
+
+        .image-container img {
+            max-width: 100%;
+            height: auto;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+        }
+
+
+        /* ==============================
+           OCR text
+        ============================== */
+
+        .text-container {
+            padding: 20px;
+        }
+
+        .text-title {
+            font-size: 17px;
+            font-weight: bold;
+            margin-bottom: 12px;
+        }
+
+        .page-text {
+            white-space: pre-wrap;
+            line-height: 1.6;
+            font-size: 16px;
+            background: #fafafa;
+            padding: 15px;
+            border-radius: 7px;
+            border: 1px solid #eee;
+            min-height: 200px;
+        }
+
+
+        /* ==============================
+           Error
+        ============================== */
+
+        .error {
+            color: red;
+            text-align: center;
+            padding: 20px;
+        }
+
+
+        /* ==============================
+           Mobile
+        ============================== */
+
+        @media (max-width: 800px) {
+
+            .page-content {
+                grid-template-columns: 1fr;
+            }
+
+            .image-container {
+                border-right: none;
+                border-bottom: 1px solid #ddd;
+            }
+
+        }
+
+    </style>
+
+</head>
+
+
+<body>
+
+<div class="container">
+
+    <h1>PDF Page Analyzer</h1>
+
+    <div class="subtitle">
+        Upload a handwritten PDF and analyze every page using local AI.
+    </div>
+
+
+    <!-- ==============================
+         Upload
+    ============================== -->
+
+    <div class="upload-box">
+
+        <input
+            type="file"
+            id="pdfFile"
+            accept=".pdf"
+        >
+
+        <button
+            id="analyzeButton"
+            onclick="analyzePDF()"
+        >
+            Analyze PDF
+        </button>
+
+    </div>
+
+
+    <!-- ==============================
+         Status
+    ============================== -->
+
+    <div id="status"></div>
+
+
+    <!-- ==============================
+         Progress
+    ============================== -->
+
+    <div
+        class="progress-container"
+        id="progressContainer"
+    >
+
+        <div class="progress-bar-background">
+
+            <div
+                class="progress-bar"
+                id="progressBar"
+            ></div>
+
+        </div>
+
+    </div>
+
+
+    <!-- ==============================
+         Results
+    ============================== -->
+
+    <div id="results"></div>
+
+</div>
+
+
+<script>
+
+
+// ============================================================
+// Configuration
+// ============================================================
+
+const BACKEND_URL =
+    "http://127.0.0.1:8000";
+
+
+
+// ============================================================
+// Analyze PDF
+// ============================================================
+
+async function analyzePDF() {
+
+    const fileInput =
+        document.getElementById("pdfFile");
+
+    const button =
+        document.getElementById("analyzeButton");
+
+    const status =
+        document.getElementById("status");
+
+    const results =
+        document.getElementById("results");
+
+    const progressContainer =
+        document.getElementById("progressContainer");
+
+    const progressBar =
+        document.getElementById("progressBar");
+
+
+    // -----------------------------------------
+    // Check file
+    // -----------------------------------------
+
+    if (fileInput.files.length === 0) {
+
+        alert("Please select a PDF first.");
+
+        return;
+    }
+
+
+    const file =
+        fileInput.files[0];
+
+
+    // -----------------------------------------
+    // Check extension
+    // -----------------------------------------
+
+    if (
+        !file.name
+            .toLowerCase()
+            .endsWith(".pdf")
+    ) {
+
+        alert("Please select a PDF file.");
+
+        return;
+    }
+
+
+    // -----------------------------------------
+    // Prepare request
+    // -----------------------------------------
+
+    const formData =
+        new FormData();
+
+    formData.append(
+        "file",
+        file
+    );
+
+
+    // -----------------------------------------
+    // UI state
+    // -----------------------------------------
+
+    button.disabled = true;
+
+    results.innerHTML = "";
+
+    status.innerText =
+        "Uploading PDF and analyzing pages...";
+
+    progressContainer.style.display =
+        "block";
+
+    progressBar.style.width =
+        "20%";
+
+
+    try {
+
+        // --------------------------------------
+        // Send PDF to backend
+        // --------------------------------------
+
+        const response =
+            await fetch(
+                `${BACKEND_URL}/analyze`,
+                {
+                    method: "POST",
+                    body: formData
+                }
+            );
+
+
+        progressBar.style.width =
+            "80%";
+
+
+        // --------------------------------------
+        // Check HTTP response
+        // --------------------------------------
+
+        if (!response.ok) {
+
+            throw new Error(
+                "Server returned error: " +
+                response.status
+            );
+
+        }
+
+
+        // --------------------------------------
+        // Read JSON
+        // --------------------------------------
+
+        const data =
+            await response.json();
+
+
+        // --------------------------------------
+        // Validate response
+        // --------------------------------------
+
+        if (!data) {
+
+            throw new Error(
+                "Backend returned an empty response."
+            );
+
+        }
+
+
+        if (!Array.isArray(data.pages)) {
+
+            throw new Error(
+                "Invalid response from backend."
+            );
+
+        }
+
+
+        progressBar.style.width =
+            "100%";
+
+
+        // --------------------------------------
+        // Show status
+        // --------------------------------------
+
+        status.innerText =
+            `Analysis completed: ${data.total_pages} pages`;
+
+
+        // --------------------------------------
+        // Display results
+        // --------------------------------------
+
+        displayResults(data);
+
+
+        // --------------------------------------
+        // Wait for images
+        // --------------------------------------
+
+        await waitForImages();
+
+
+        // --------------------------------------
+        // Cleanup backend files
+        // --------------------------------------
+
+        if (data.job_id) {
+
+            await cleanupJob(
+                data.job_id
+            );
+
+        }
+
+
+    }
+
+    catch (error) {
+
+        console.error(
+            "Analysis error:",
+            error
+        );
+
+        status.innerText =
+            "Error while analyzing PDF.";
+
+        results.innerHTML =
+            `<div class="error">
+                ${escapeHTML(error.message)}
+            </div>`;
+
+    }
+
+    finally {
+
+        button.disabled = false;
+
+    }
+
+}
+
+
+
+// ============================================================
+// Display results
+// ============================================================
+
+function displayResults(data) {
+
+    const results =
+        document.getElementById("results");
+
+
+    results.innerHTML = "";
+
+
+    data.pages.forEach(page => {
+
+
+        // --------------------------------------
+        // Page card
+        // --------------------------------------
+
+        const card =
+            document.createElement("div");
+
+        card.className =
+            "page-card";
+
+
+        // --------------------------------------
+        // Page title
+        // --------------------------------------
+
+        const title =
+            document.createElement("div");
+
+        title.className =
+            "page-title";
+
+
+        title.innerText =
+            `Page ${page.page_number}`;
+
+
+        // --------------------------------------
+        // Status
+        // --------------------------------------
+
+        const badge =
+            document.createElement("span");
+
+        badge.className =
+            "status-badge";
+
+        badge.innerText =
+            page.status || "analyzed";
+
+
+        title.appendChild(
+            badge
+        );
+
+
+        // --------------------------------------
+        // Content
+        // --------------------------------------
+
+        const content =
+            document.createElement("div");
+
+        content.className =
+            "page-content";
+
+
+        // --------------------------------------
+        // Image container
+        // --------------------------------------
+
+        const imageContainer =
+            document.createElement("div");
+
+        imageContainer.className =
+            "image-container";
+
+
+        const image =
+            document.createElement("img");
+
+
+        image.src =
+            BACKEND_URL +
+            page.image_url;
+
+
+        image.alt =
+            `Processed page ${page.page_number}`;
+
+
+        imageContainer.appendChild(
+            image
+        );
+
+
+        // --------------------------------------
+        // Text container
+        // --------------------------------------
+
+        const textContainer =
+            document.createElement("div");
+
+        textContainer.className =
+            "text-container";
+
+
+        const textTitle =
+            document.createElement("div");
+
+        textTitle.className =
+            "text-title";
+
+        textTitle.innerText =
+            "OCR Result";
+
+
+        const text =
+            document.createElement("div");
+
+        text.className =
+            "page-text";
+
+        text.innerText =
+            page.text || "";
+
+
+        textContainer.appendChild(
+            textTitle
+        );
+
+        textContainer.appendChild(
+            text
+        );
+
+
+        // --------------------------------------
+        // Assemble
+        // --------------------------------------
+
+        content.appendChild(
+            imageContainer
+        );
+
+        content.appendChild(
+            textContainer
+        );
+
+
+        card.appendChild(
+            title
+        );
+
+        card.appendChild(
+            content
+        );
+
+
+        results.appendChild(
+            card
+        );
+
+    });
+
+}
+
+
+
+// ============================================================
+// Wait for images to load
+// ============================================================
+
+function waitForImages() {
+
+    const images =
+        document.querySelectorAll(
+            "#results img"
+        );
+
+
+    const promises = [];
+
+
+    images.forEach(image => {
+
+        // Already loaded
+
+        if (image.complete) {
+
+            return;
+
+        }
+
+
+        // Wait for image
+
+        promises.push(
+
+            new Promise(resolve => {
+
+                image.onload =
+                    resolve;
+
+                image.onerror =
+                    resolve;
+
+            })
+
+        );
+
+    });
+
+
+    return Promise.all(
+        promises
+    );
+
+}
+
+
+
+// ============================================================
+// Cleanup temporary job folder
+// ============================================================
+
+async function cleanupJob(jobId) {
+
+    if (!jobId) {
+
+        console.warn(
+            "No job ID received."
+        );
+
+        return;
+
+    }
+
+
+    try {
+
+        const response =
+            await fetch(
+                `${BACKEND_URL}/cleanup/${jobId}`,
+                {
+                    method: "DELETE"
+                }
+            );
+
+
+        if (!response.ok) {
+
+            console.warn(
+                "Cleanup request failed:",
+                response.status
+            );
+
+            return;
+
+        }
+
+
+        const data =
+            await response.json();
+
+
+        if (data.success) {
+
+            console.log(
+                "Entire temporary job folder deleted."
+            );
+
+        }
+
+        else {
+
+            console.warn(
+                "Cleanup failed:",
+                data.message
+            );
+
+        }
+
+    }
+
+    catch (error) {
+
+        console.warn(
+            "Could not cleanup temporary files:",
+            error
+        );
+
+    }
+
+}
+
+
+
+// ============================================================
+// Escape HTML
+// ============================================================
+
+function escapeHTML(text) {
+
+    const div =
+        document.createElement("div");
+
+    div.innerText =
+        text;
+
+    return div.innerHTML;
+
+}
+
+</script>
+
+</body>
+
+</html>
