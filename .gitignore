@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+
+# Uploaded student files
+backend/uploads/
+
+# Generated/latest submission files
+backend/latest/
+
+# Generated images / OCR output
+backend/*.png
+backend/*_clean.png
+backend/*_original.png
+backend/*_qwen.png
+
+# Logs
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/

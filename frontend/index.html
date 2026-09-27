@@ -4,876 +4,693 @@
 <head>
 
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <title>FormatGuard — Assignment Analyzer</title>
+    <meta name="description" content="AI-powered assignment analyzer. Extracts student info and classifies handwritten submissions.">
 
-    <meta
-        name="viewport"
-        content="width=device-width, initial-scale=1.0"
-    >
-
-    <title>PDF Page Analyzer</title>
-
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
     <style>
 
-        * {
-            box-sizing: border-box;
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            --bg:        #0b1120;
+            --surface:   #111827;
+            --card:      #1a2332;
+            --border:    rgba(255,255,255,0.08);
+            --border-hi: rgba(99,102,241,0.35);
+            --text:      #e2e8f0;
+            --dim:       #94a3b8;
+            --faint:     #475569;
+            --accent:    #6366f1;
+            --accent2:   #818cf8;
+
+            --green:     #10b981;
+            --green-bg:  rgba(16,185,129,0.1);
+            --green-br:  rgba(16,185,129,0.3);
+
+            --red:       #f87171;
+            --red-bg:    rgba(248,113,113,0.1);
+            --red-br:    rgba(248,113,113,0.3);
+
+            --amber:     #fbbf24;
+            --amber-bg:  rgba(251,191,36,0.1);
+            --amber-br:  rgba(251,191,36,0.3);
+
+            --slate:     #94a3b8;
+            --slate-bg:  rgba(148,163,184,0.08);
+            --slate-br:  rgba(148,163,184,0.25);
+
+            --r:  12px;
+            --r2: 8px;
         }
 
         body {
-            margin: 0;
-            font-family: Arial, sans-serif;
-            background: #f4f6f8;
-            color: #222;
+            font-family: 'Inter', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
         }
 
-        .container {
-            width: 94%;
-            max-width: 1400px;
-            margin: 35px auto;
-        }
+        /* ── Layout ── */
+        .wrap { width: 90%; max-width: 1100px; margin: 0 auto; padding: 48px 0 80px; }
 
-        h1 {
-            text-align: center;
+        /* ── Header ── */
+        .hdr { text-align: center; margin-bottom: 40px; }
+        .hdr-title {
+            font-size: 30px; font-weight: 800; letter-spacing: -0.5px;
+            background: linear-gradient(135deg, #a5b4fc, #c4b5fd);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
             margin-bottom: 8px;
         }
+        .hdr-sub { font-size: 15px; color: var(--dim); }
 
-        .subtitle {
-            text-align: center;
-            color: #666;
-            margin-bottom: 30px;
+        /* ── Upload card ── */
+        .upload {
+            background: var(--card); border: 1px solid var(--border);
+            border-radius: var(--r); padding: 36px;
+            text-align: center; margin-bottom: 24px;
+            transition: border-color .2s;
+        }
+        .upload.drag { border-color: var(--accent); }
+
+        .upload-icon { font-size: 40px; margin-bottom: 12px; }
+        .upload-title { font-size: 18px; font-weight: 600; margin-bottom: 6px; }
+        .upload-hint  { font-size: 13px; color: var(--dim); margin-bottom: 20px; }
+
+        input[type="file"] { display: none; }
+        .file-btn {
+            display: inline-flex; align-items: center; gap: 8px;
+            padding: 9px 20px; background: rgba(99,102,241,0.12);
+            border: 1px solid var(--border-hi); border-radius: var(--r2);
+            color: var(--text); font-size: 13px; font-weight: 500; cursor: pointer;
+            transition: background .2s;
+        }
+        .file-btn:hover { background: rgba(99,102,241,0.22); }
+
+        .fname { font-size: 13px; color: var(--dim); margin: 10px 0 18px; min-height: 18px; }
+
+        .run-btn {
+            display: inline-flex; align-items: center; gap: 8px;
+            padding: 13px 32px;
+            background: linear-gradient(135deg, #6366f1, #8b5cf6);
+            border: none; border-radius: var(--r2);
+            color: #fff; font-size: 15px; font-weight: 600; font-family: inherit;
+            cursor: pointer; box-shadow: 0 4px 20px rgba(99,102,241,.35);
+            transition: opacity .2s, transform .15s;
+        }
+        .run-btn:hover:not(:disabled) { opacity: .9; transform: translateY(-1px); }
+        .run-btn:disabled { opacity: .4; cursor: not-allowed; box-shadow: none; }
+
+        /* ── Progress ── */
+        .prog { display: none; margin: 20px 0; }
+        .prog-bar-bg { height: 5px; background: var(--border); border-radius: 99px; overflow: hidden; }
+        .prog-bar    { height: 100%; width: 0; background: linear-gradient(90deg,#6366f1,#8b5cf6); border-radius: 99px; transition: width .4s ease; }
+        .prog-txt    { text-align: center; margin-top: 10px; font-size: 13px; color: var(--dim); }
+        .spin { display: inline-block; width: 12px; height: 12px; border: 2px solid rgba(99,102,241,.3); border-top-color: var(--accent); border-radius: 50%; animation: spin .7s linear infinite; vertical-align: middle; margin-right: 5px; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* ── Error ── */
+        .err {
+            background: rgba(248,113,113,.08); border: 1px solid rgba(248,113,113,.3);
+            border-radius: var(--r2); padding: 18px 22px; color: var(--red);
+            font-size: 14px; margin: 16px 0; text-align: center;
+            display: flex; align-items: center; justify-content: center; gap: 10px;
+        }
+        .err-icon { font-size: 22px; }
+
+        /* ══════════════════════════════════════
+           RESULTS
+        ══════════════════════════════════════ */
+        #results { margin-top: 36px; }
+
+        .sec-label {
+            font-size: 11px; font-weight: 700; letter-spacing: 1.2px;
+            text-transform: uppercase; color: var(--faint); margin-bottom: 12px;
         }
 
-
-        /* ==============================
-           Upload
-        ============================== */
-
-        .upload-box {
-            background: white;
-            border-radius: 12px;
-            padding: 30px;
-            text-align: center;
-            box-shadow: 0 3px 12px rgba(0,0,0,0.08);
+        /* ── Card shell ── */
+        .card {
+            background: var(--card); border: 1px solid var(--border);
+            border-radius: var(--r); overflow: hidden;
+            box-shadow: 0 2px 16px rgba(0,0,0,.3); margin-bottom: 20px;
+        }
+        .card-hdr {
+            padding: 14px 20px; border-bottom: 1px solid var(--border);
+            display: flex; align-items: center; gap: 10px;
+            background: rgba(255,255,255,.02);
+        }
+        .card-hdr-title { font-size: 14px; font-weight: 600; }
+        .card-hdr-badge {
+            margin-left: auto; font-size: 11px; font-weight: 600;
+            padding: 3px 10px; border-radius: 99px;
+            background: rgba(99,102,241,.15); color: var(--accent2);
+            border: 1px solid rgba(99,102,241,.25);
         }
 
-        input[type="file"] {
-            margin: 20px 0;
+        /* ══════════════════════
+           STUDENT INFO SECTION
+        ══════════════════════ */
+        .cover-fields { padding: 24px 28px; }
+        .fields-title { font-size: 12px; font-weight: 600; letter-spacing: .7px; text-transform: uppercase; color: var(--faint); margin-bottom: 18px; }
+
+        .field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+        .field {
+            background: rgba(0,0,0,.2); border: 1px solid var(--border);
+            border-radius: var(--r2); padding: 14px 16px;
+        }
+        .field-label { font-size: 10px; font-weight: 700; letter-spacing: .7px; text-transform: uppercase; color: var(--faint); margin-bottom: 6px; }
+        .field-value { font-size: 17px; font-weight: 700; color: var(--text); word-break: break-word; }
+        .field-value.empty { font-size: 13px; font-weight: 400; color: var(--faint); font-style: italic; }
+
+        /* ══════════════════════
+           OVERALL VERDICT
+        ══════════════════════ */
+        .verdict {
+            border-radius: var(--r); padding: 22px 28px; margin-bottom: 20px;
+            border: 1px solid; display: flex; align-items: center; gap: 20px;
+        }
+        .verdict.handwritten { background: var(--green-bg); border-color: var(--green-br); }
+        .verdict.typed        { background: var(--red-bg);   border-color: var(--red-br);   }
+        .verdict.not-solved   { background: var(--amber-bg); border-color: var(--amber-br); }
+        .verdict.blank        { background: var(--slate-bg); border-color: var(--slate-br); }
+
+        .verdict-icon { font-size: 36px; flex-shrink: 0; }
+        .verdict-body {}
+        .verdict-label { font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--faint); margin-bottom: 4px; }
+        .verdict-status { font-size: 26px; font-weight: 800; letter-spacing: -.3px; margin-bottom: 2px; }
+        .verdict.handwritten .verdict-status { color: var(--green); }
+        .verdict.typed        .verdict-status { color: var(--red);   }
+        .verdict.not-solved   .verdict-status { color: var(--amber); }
+        .verdict.blank        .verdict-status { color: var(--slate); }
+        .verdict-desc { font-size: 13px; color: var(--dim); }
+
+        .verdict-stats { margin-left: auto; display: flex; gap: 20px; flex-shrink: 0; }
+        .vs { text-align: center; }
+        .vs-val { font-size: 22px; font-weight: 700; color: var(--text); }
+        .vs-lbl { font-size: 10px; font-weight: 600; letter-spacing: .5px; text-transform: uppercase; color: var(--faint); margin-top: 2px; }
+
+        /* ══════════════════════
+           PAGE CARDS
+        ══════════════════════ */
+        .pages-list {
+            display: flex; flex-direction: column; gap: 16px;
         }
 
-        button {
-            display: block;
-            margin: 10px auto;
-            padding: 12px 25px;
-            border: none;
-            border-radius: 7px;
-            background: #2563eb;
-            color: white;
-            font-size: 16px;
-            cursor: pointer;
+        .pg-card {
+            background: var(--card); border: 1px solid var(--border);
+            border-radius: var(--r); overflow: hidden;
+            transition: border-color .2s;
+        }
+        .pg-card:hover { border-color: rgba(255,255,255,.14); }
+
+        .pg-card-top {
+            padding: 12px 20px; border-bottom: 1px solid var(--border);
+            display: flex; align-items: center; justify-content: space-between;
+        }
+        .pg-num { font-size: 13px; font-weight: 600; color: var(--dim); }
+
+        /* type badge */
+        .badge {
+            font-size: 11px; font-weight: 700; padding: 3px 10px;
+            border-radius: 99px; border: 1px solid;
+        }
+        .badge.handwritten { background: var(--green-bg); color: var(--green); border-color: var(--green-br); }
+        .badge.typed        { background: var(--red-bg);   color: var(--red);   border-color: var(--red-br);   }
+        .badge.blank        { background: var(--slate-bg); color: var(--slate); border-color: var(--slate-br); }
+
+        .pg-stats { padding: 14px 20px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+        .pstat { padding: 8px 10px; background: rgba(0,0,0,.15); border-radius: 6px; }
+        .pstat-label { font-size: 10px; font-weight: 600; letter-spacing: .5px; text-transform: uppercase; color: var(--faint); }
+        .pstat-value { font-size: 16px; font-weight: 700; color: var(--text); margin-top: 3px; }
+
+        /* extracted text area */
+        .pg-text-section {
+            padding: 14px 20px; border-top: 1px solid var(--border);
+        }
+        .pg-text-label {
+            font-size: 10px; font-weight: 700; letter-spacing: .7px;
+            text-transform: uppercase; color: var(--faint); margin-bottom: 8px;
+        }
+        .pg-text {
+            background: rgba(0,0,0,.25); border: 1px solid var(--border);
+            border-radius: 6px; padding: 14px 16px;
+            font-size: 13px; line-height: 1.7; color: var(--dim);
+            white-space: pre-wrap; word-break: break-word;
+            max-height: 300px; overflow-y: auto;
+        }
+        .pg-text::-webkit-scrollbar { width: 4px; }
+        .pg-text::-webkit-scrollbar-track { background: transparent; }
+        .pg-text::-webkit-scrollbar-thumb { background: var(--faint); border-radius: 4px; }
+
+        /* per-page verdict row */
+        .pg-verdict {
+            padding: 12px 20px; border-top: 1px solid var(--border);
+            display: flex; align-items: center; justify-content: space-between;
+        }
+        .pg-verdict-label { font-size: 10px; font-weight: 700; letter-spacing: .7px; text-transform: uppercase; color: var(--faint); }
+        .badge-lg {
+            font-size: 13px; font-weight: 700; padding: 5px 14px;
+            border-radius: 99px; border: 1px solid;
+        }
+        .badge-lg.handwritten { background: var(--green-bg); color: var(--green); border-color: var(--green-br); }
+        .badge-lg.typed        { background: var(--red-bg);   color: var(--red);   border-color: var(--red-br);   }
+        .badge-lg.blank        { background: var(--slate-bg); color: var(--slate); border-color: var(--slate-br); }
+
+        /* ══════════════════════
+           QWEN ANALYSIS (WRITING TYPE + SOLUTION STATUS)
+        ══════════════════════ */
+        :root {
+            --cyan:      #22d3ee;
+            --cyan-bg:   rgba(34,211,238,0.08);
+            --cyan-br:   rgba(34,211,238,0.3);
+
+            --purple:    #c084fc;
+            --purple-bg: rgba(192,132,252,0.08);
+            --purple-br: rgba(192,132,252,0.3);
+
+            --orange:    #fb923c;
+            --orange-bg: rgba(251,146,60,0.1);
+            --orange-br: rgba(251,146,60,0.3);
         }
 
-        button:hover {
-            background: #1d4ed8;
+        .qwen-section {
+            padding: 14px 20px; border-top: 1px solid var(--border);
+        }
+        .qwen-section-title {
+            font-size: 10px; font-weight: 700; letter-spacing: .7px;
+            text-transform: uppercase; color: var(--faint); margin-bottom: 10px;
+            display: flex; align-items: center; gap: 6px;
+        }
+        .qwen-tag {
+            font-size: 9px; font-weight: 700; padding: 2px 6px;
+            border-radius: 4px; background: rgba(99,102,241,0.12);
+            color: var(--accent2); border: 1px solid rgba(99,102,241,0.25);
+            letter-spacing: .3px;
+        }
+        .qwen-grid {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+        }
+        .qwen-cell {
+            background: rgba(0,0,0,.15); border-radius: 6px; padding: 10px 14px;
+        }
+        .qwen-cell-label {
+            font-size: 10px; font-weight: 600; letter-spacing: .5px;
+            text-transform: uppercase; color: var(--faint); margin-bottom: 6px;
         }
 
-        button:disabled {
-            background: #999;
-            cursor: not-allowed;
+        /* writing type badges */
+        .badge-wt {
+            display: inline-block; font-size: 12px; font-weight: 700;
+            padding: 3px 12px; border-radius: 99px; border: 1px solid;
+            letter-spacing: .4px;
+        }
+        .badge-wt.handwritten { background: var(--green-bg); color: var(--green); border-color: var(--green-br); }
+        .badge-wt.typed        { background: var(--red-bg);   color: var(--red);   border-color: var(--red-br);   }
+        .badge-wt.mixed        { background: var(--purple-bg); color: var(--purple); border-color: var(--purple-br); }
+        .badge-wt.blank        { background: var(--slate-bg); color: var(--slate); border-color: var(--slate-br); }
+
+        /* solution status badges */
+        .badge-ss {
+            display: inline-block; font-size: 12px; font-weight: 700;
+            padding: 3px 12px; border-radius: 99px; border: 1px solid;
+            letter-spacing: .4px;
+        }
+        .badge-ss.solved      { background: var(--green-bg);  color: var(--green);  border-color: var(--green-br);  }
+        .badge-ss.not_solved   { background: var(--orange-bg); color: var(--orange); border-color: var(--orange-br); }
+        .badge-ss.not-solved   { background: var(--orange-bg); color: var(--orange); border-color: var(--orange-br); }
+        .badge-ss.blank        { background: var(--slate-bg);  color: var(--slate);  border-color: var(--slate-br);  }
+
+        .qwen-confidence {
+            font-size: 16px; font-weight: 700; color: var(--text);
+        }
+        .qwen-reason {
+            font-size: 12px; color: var(--dim); line-height: 1.5;
+            margin-top: 2px;
         }
 
-
-        /* ==============================
-           Status
-        ============================== */
-
-        #status {
-            text-align: center;
-            margin: 20px 0;
-            font-weight: bold;
+        /* cover page qwen row */
+        .cover-qwen {
+            padding: 14px 28px; border-top: 1px solid var(--border);
+        }
+        .cover-qwen-title {
+            font-size: 10px; font-weight: 700; letter-spacing: .7px;
+            text-transform: uppercase; color: var(--faint); margin-bottom: 10px;
+            display: flex; align-items: center; gap: 6px;
         }
 
-
-        /* ==============================
-           Progress
-        ============================== */
-
-        .progress-container {
-            display: none;
-            margin: 20px 0;
-        }
-
-        .progress-bar-background {
-            width: 100%;
-            height: 10px;
-            background: #ddd;
-            border-radius: 10px;
-            overflow: hidden;
-        }
-
-        .progress-bar {
-            height: 100%;
-            width: 0%;
-            background: #2563eb;
-            transition: width 0.3s;
-        }
-
-
-        /* ==============================
-           Results
-        ============================== */
-
-        #results {
-            margin-top: 30px;
-        }
-
-        .page-card {
-            background: white;
-            margin-bottom: 30px;
-            border-radius: 12px;
-            box-shadow: 0 3px 12px rgba(0,0,0,0.08);
-            overflow: hidden;
-        }
-
-
-        /* ==============================
-           Page title
-        ============================== */
-
-        .page-title {
-            font-size: 20px;
-            font-weight: bold;
-            padding: 18px 22px;
-            border-bottom: 1px solid #ddd;
-            background: #fafafa;
-        }
-
-
-        /* ==============================
-           Status badge
-        ============================== */
-
-        .status-badge {
-            display: inline-block;
-            margin-left: 10px;
-            padding: 4px 9px;
-            border-radius: 5px;
-            font-size: 13px;
-            font-weight: normal;
-            background: #dcfce7;
-            color: #166534;
-        }
-
-
-        /* ==============================
-           Two columns
-        ============================== */
-
-        .page-content {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-        }
-
-
-        /* ==============================
-           Image
-        ============================== */
-
-        .image-container {
-            padding: 20px;
-            border-right: 1px solid #ddd;
-            background: #f9fafb;
-            text-align: center;
-        }
-
-        .image-container img {
-            max-width: 100%;
-            height: auto;
-            border: 1px solid #ddd;
-            border-radius: 6px;
-        }
-
-
-        /* ==============================
-           OCR text
-        ============================== */
-
-        .text-container {
-            padding: 20px;
-        }
-
-        .text-title {
-            font-size: 17px;
-            font-weight: bold;
-            margin-bottom: 12px;
-        }
-
-        .page-text {
-            white-space: pre-wrap;
-            line-height: 1.6;
-            font-size: 16px;
-            background: #fafafa;
-            padding: 15px;
-            border-radius: 7px;
-            border: 1px solid #eee;
-            min-height: 200px;
-        }
-
-
-        /* ==============================
-           Error
-        ============================== */
-
-        .error {
-            color: red;
-            text-align: center;
-            padding: 20px;
-        }
-
-
-        /* ==============================
-           Mobile
-        ============================== */
-
-        @media (max-width: 800px) {
-
-            .page-content {
-                grid-template-columns: 1fr;
-            }
-
-            .image-container {
-                border-right: none;
-                border-bottom: 1px solid #ddd;
-            }
-
+        /* ── Responsive ── */
+        @media (max-width: 760px) {
+            .field-grid { grid-template-columns: 1fr; }
+            .verdict { flex-wrap: wrap; }
+            .verdict-stats { margin-left: 0; width: 100%; justify-content: space-around; margin-top: 12px; }
+            .pg-stats { grid-template-columns: 1fr 1fr; }
         }
 
     </style>
-
 </head>
 
-
 <body>
+<div class="wrap">
 
-<div class="container">
 
-    <h1>PDF Page Analyzer</h1>
-
-    <div class="subtitle">
-        Upload a handwritten PDF and analyze every page using local AI.
+    <!-- Header -->
+    <div class="hdr">
+        <div class="hdr-title">📋 FormatGuard</div>
+        <div class="hdr-sub">Upload an assignment PDF — cover page info is extracted automatically, remaining pages are classified using AI analysis</div>
     </div>
 
 
-    <!-- ==============================
-         Upload
-    ============================== -->
+    <!-- Upload -->
+    <div class="upload" id="uploadBox"
+         ondragover="onDragOver(event)" ondragleave="onDragLeave(event)" ondrop="onDrop(event)">
 
-    <div class="upload-box">
+        <div class="upload-icon">📁</div>
+        <div class="upload-title">Upload Assignment PDF</div>
+        <div class="upload-hint">Drag & drop or click Browse</div>
 
-        <input
-            type="file"
-            id="pdfFile"
-            accept=".pdf"
-        >
+        <label class="file-btn" for="pdfInput">📂 &nbsp; Browse</label>
+        <input type="file" id="pdfInput" accept=".pdf" onchange="onFile()">
 
-        <button
-            id="analyzeButton"
-            onclick="analyzePDF()"
-        >
-            Analyze PDF
-        </button>
+        <div class="fname" id="fname">No file selected</div>
 
+        <button class="run-btn" id="runBtn" onclick="run()">Analyze Assignment</button>
     </div>
 
 
-    <!-- ==============================
-         Status
-    ============================== -->
-
-    <div id="status"></div>
-
-
-    <!-- ==============================
-         Progress
-    ============================== -->
-
-    <div
-        class="progress-container"
-        id="progressContainer"
-    >
-
-        <div class="progress-bar-background">
-
-            <div
-                class="progress-bar"
-                id="progressBar"
-            ></div>
-
-        </div>
-
+    <!-- Progress -->
+    <div class="prog" id="prog">
+        <div class="prog-bar-bg"><div class="prog-bar" id="progBar"></div></div>
+        <div class="prog-txt"><span class="spin"></span><span id="progTxt">Uploading…</span></div>
     </div>
 
 
-    <!-- ==============================
-         Results
-    ============================== -->
-
+    <!-- Results -->
     <div id="results"></div>
 
+
 </div>
-
-
 <script>
 
-
-// ============================================================
-// Configuration
-// ============================================================
-
-const BACKEND_URL =
-    "http://127.0.0.1:8000";
+const API = "http://127.0.0.1:8000";
 
 
-
-// ============================================================
-// Analyze PDF
-// ============================================================
-
-async function analyzePDF() {
-
-    const fileInput =
-        document.getElementById("pdfFile");
-
-    const button =
-        document.getElementById("analyzeButton");
-
-    const status =
-        document.getElementById("status");
-
-    const results =
-        document.getElementById("results");
-
-    const progressContainer =
-        document.getElementById("progressContainer");
-
-    const progressBar =
-        document.getElementById("progressBar");
+/* ─── Drag & Drop ─── */
+function onDragOver(e) { e.preventDefault(); document.getElementById("uploadBox").classList.add("drag"); }
+function onDragLeave()  { document.getElementById("uploadBox").classList.remove("drag"); }
+function onDrop(e) {
+    e.preventDefault();
+    document.getElementById("uploadBox").classList.remove("drag");
+    const f = e.dataTransfer.files[0];
+    if (f) setFile(f);
+}
+function onFile() {
+    const f = document.getElementById("pdfInput").files[0];
+    if (f) setFile(f);
+}
+function setFile(f) {
+    const dt = new DataTransfer(); dt.items.add(f);
+    document.getElementById("pdfInput").files = dt.files;
+    document.getElementById("fname").textContent = "📄  " + f.name;
+}
 
 
-    // -----------------------------------------
-    // Check file
-    // -----------------------------------------
-
-    if (fileInput.files.length === 0) {
-
-        alert("Please select a PDF first.");
-
-        return;
-    }
+/* ─── Progress helpers ─── */
+function setP(pct, txt) {
+    document.getElementById("progBar").style.width = pct + "%";
+    document.getElementById("progTxt").textContent = txt;
+}
 
 
-    const file =
-        fileInput.files[0];
+/* ─── Main ─── */
+async function run() {
 
+    const input = document.getElementById("pdfInput");
+    const btn   = document.getElementById("runBtn");
+    const prog  = document.getElementById("prog");
+    const res   = document.getElementById("results");
 
-    // -----------------------------------------
-    // Check extension
-    // -----------------------------------------
+    if (!input.files.length) { alert("Please select a PDF first."); return; }
+    const file = input.files[0];
+    if (!file.name.toLowerCase().endsWith(".pdf")) { alert("Please select a .pdf file."); return; }
 
-    if (
-        !file.name
-            .toLowerCase()
-            .endsWith(".pdf")
-    ) {
+    const fd = new FormData();
+    fd.append("file", file);
 
-        alert("Please select a PDF file.");
-
-        return;
-    }
-
-
-    // -----------------------------------------
-    // Prepare request
-    // -----------------------------------------
-
-    const formData =
-        new FormData();
-
-    formData.append(
-        "file",
-        file
-    );
-
-
-    // -----------------------------------------
-    // UI state
-    // -----------------------------------------
-
-    button.disabled = true;
-
-    results.innerHTML = "";
-
-    status.innerText =
-        "Uploading PDF and analyzing pages...";
-
-    progressContainer.style.display =
-        "block";
-
-    progressBar.style.width =
-        "20%";
-
+    btn.disabled  = true;
+    res.innerHTML = "";
+    prog.style.display = "block";
+    setP(10, "Uploading PDF…");
 
     try {
 
-        // --------------------------------------
-        // Send PDF to backend
-        // --------------------------------------
+        setP(25, "Analyzing cover page…");
 
-        const response =
-            await fetch(
-                `${BACKEND_URL}/analyze`,
-                {
-                    method: "POST",
-                    body: formData
-                }
-            );
+        const resp = await fetch(`${API}/analyze`, { method: "POST", body: fd });
 
+        setP(80, "Classifying assignment pages…");
 
-        progressBar.style.width =
-            "80%";
+        if (!resp.ok) throw new Error("Server error " + resp.status);
 
+        const data = await resp.json();
+        if (!data || !data.success) throw new Error(data?.error || "Backend returned an error.");
 
-        // --------------------------------------
-        // Check HTTP response
-        // --------------------------------------
+        setP(100, "Done!");
+        render(data);
 
-        if (!response.ok) {
-
-            throw new Error(
-                "Server returned error: " +
-                response.status
-            );
-
-        }
-
-
-        // --------------------------------------
-        // Read JSON
-        // --------------------------------------
-
-        const data =
-            await response.json();
-
-
-        // --------------------------------------
-        // Validate response
-        // --------------------------------------
-
-        if (!data) {
-
-            throw new Error(
-                "Backend returned an empty response."
-            );
-
-        }
-
-
-        if (!Array.isArray(data.pages)) {
-
-            throw new Error(
-                "Invalid response from backend."
-            );
-
-        }
-
-
-        progressBar.style.width =
-            "100%";
-
-
-        // --------------------------------------
-        // Show status
-        // --------------------------------------
-
-        status.innerText =
-            `Analysis completed: ${data.total_pages} pages`;
-
-
-        // --------------------------------------
-        // Display results
-        // --------------------------------------
-
-        displayResults(data);
-
-
-        // --------------------------------------
-        // Wait for images
-        // --------------------------------------
-
-        await waitForImages();
-
-
-        // --------------------------------------
-        // Cleanup backend files
-        // --------------------------------------
-
-        if (data.job_id) {
-
-            await cleanupJob(
-                data.job_id
-            );
-
-        }
-
-
+    } catch (e) {
+        console.error(e);
+        setP(0, "");
+        prog.style.display = "none";
+        res.innerHTML = `<div class="err"><span class="err-icon">⚠️</span> ${esc(e.message)}</div>`;
+    } finally {
+        btn.disabled = false;
     }
-
-    catch (error) {
-
-        console.error(
-            "Analysis error:",
-            error
-        );
-
-        status.innerText =
-            "Error while analyzing PDF.";
-
-        results.innerHTML =
-            `<div class="error">
-                ${escapeHTML(error.message)}
-            </div>`;
-
-    }
-
-    finally {
-
-        button.disabled = false;
-
-    }
-
 }
 
 
-
-// ============================================================
-// Display results
-// ============================================================
-
-function displayResults(data) {
-
-    const results =
-        document.getElementById("results");
-
-
-    results.innerHTML = "";
-
-
-    data.pages.forEach(page => {
-
-
-        // --------------------------------------
-        // Page card
-        // --------------------------------------
-
-        const card =
-            document.createElement("div");
-
-        card.className =
-            "page-card";
-
-
-        // --------------------------------------
-        // Page title
-        // --------------------------------------
-
-        const title =
-            document.createElement("div");
-
-        title.className =
-            "page-title";
-
-
-        title.innerText =
-            `Page ${page.page_number}`;
-
-
-        // --------------------------------------
-        // Status
-        // --------------------------------------
-
-        const badge =
-            document.createElement("span");
-
-        badge.className =
-            "status-badge";
-
-        badge.innerText =
-            page.status || "analyzed";
-
-
-        title.appendChild(
-            badge
-        );
-
-
-        // --------------------------------------
-        // Content
-        // --------------------------------------
-
-        const content =
-            document.createElement("div");
-
-        content.className =
-            "page-content";
-
-
-        // --------------------------------------
-        // Image container
-        // --------------------------------------
-
-        const imageContainer =
-            document.createElement("div");
-
-        imageContainer.className =
-            "image-container";
-
-
-        const image =
-            document.createElement("img");
-
-
-        image.src =
-            BACKEND_URL +
-            page.image_url;
-
-
-        image.alt =
-            `Processed page ${page.page_number}`;
-
-
-        imageContainer.appendChild(
-            image
-        );
-
-
-        // --------------------------------------
-        // Text container
-        // --------------------------------------
-
-        const textContainer =
-            document.createElement("div");
-
-        textContainer.className =
-            "text-container";
-
-
-        const textTitle =
-            document.createElement("div");
-
-        textTitle.className =
-            "text-title";
-
-        textTitle.innerText =
-            "OCR Result";
-
-
-        const text =
-            document.createElement("div");
-
-        text.className =
-            "page-text";
-
-        text.innerText =
-            page.text || "";
-
-
-        textContainer.appendChild(
-            textTitle
-        );
-
-        textContainer.appendChild(
-            text
-        );
-
-
-        // --------------------------------------
-        // Assemble
-        // --------------------------------------
-
-        content.appendChild(
-            imageContainer
-        );
-
-        content.appendChild(
-            textContainer
-        );
-
-
-        card.appendChild(
-            title
-        );
-
-        card.appendChild(
-            content
-        );
-
-
-        results.appendChild(
-            card
-        );
-
-    });
-
-}
-
-
-
-// ============================================================
-// Wait for images to load
-// ============================================================
-
-function waitForImages() {
-
-    const images =
-        document.querySelectorAll(
-            "#results img"
-        );
-
-
-    const promises = [];
-
-
-    images.forEach(image => {
-
-        // Already loaded
-
-        if (image.complete) {
-
-            return;
-
-        }
-
-
-        // Wait for image
-
-        promises.push(
-
-            new Promise(resolve => {
-
-                image.onload =
-                    resolve;
-
-                image.onerror =
-                    resolve;
-
-            })
-
-        );
-
-    });
-
-
-    return Promise.all(
-        promises
-    );
-
-}
-
-
-
-// ============================================================
-// Cleanup temporary job folder
-// ============================================================
-
-async function cleanupJob(jobId) {
-
-    if (!jobId) {
-
-        console.warn(
-            "No job ID received."
-        );
-
-        return;
-
+/* ─── Render ─── */
+function render(data) {
+    const res = document.getElementById("results");
+    res.innerHTML = "";
+
+    /* 1. Student info */
+    res.appendChild(coverSection(data));
+
+    /* 2. Overall verdict */
+    if (data.summary) res.appendChild(verdictBanner(data));
+
+    /* 3. Per-page breakdown */
+    if (data.assignment_pages && data.assignment_pages.length) {
+        res.appendChild(pagesSection(data.assignment_pages));
+    } else {
+        const n = document.createElement("div");
+        n.className = "err";
+        n.innerHTML = "<span class='err-icon'>📄</span> This PDF only has 1 page — no assignment pages to classify.";
+        res.appendChild(n);
     }
-
-
-    try {
-
-        const response =
-            await fetch(
-                `${BACKEND_URL}/cleanup/${jobId}`,
-                {
-                    method: "DELETE"
-                }
-            );
-
-
-        if (!response.ok) {
-
-            console.warn(
-                "Cleanup request failed:",
-                response.status
-            );
-
-            return;
-
-        }
-
-
-        const data =
-            await response.json();
-
-
-        if (data.success) {
-
-            console.log(
-                "Entire temporary job folder deleted."
-            );
-
-        }
-
-        else {
-
-            console.warn(
-                "Cleanup failed:",
-                data.message
-            );
-
-        }
-
-    }
-
-    catch (error) {
-
-        console.warn(
-            "Could not cleanup temporary files:",
-            error
-        );
-
-    }
-
 }
 
 
+/* ─── Section 1: Student Info ─── */
+function coverSection(data) {
+    const info = data.student_info || {};
+    const cp = data.cover_page || {};
+    const coverWT = cp.writing_type || "";
+    const coverSS = cp.solution_status || "";
+    const coverConf = cp.qwen_confidence || 0;
+    const coverReason = cp.qwen_reason || "";
 
-// ============================================================
-// Escape HTML
-// ============================================================
+    const wrap = document.createElement("div");
 
-function escapeHTML(text) {
+    const fields = [
+        { label: "Student Name",      value: info.name         },
+        { label: "Roll Number",       value: info.roll_number  },
+        { label: "Course Name",       value: info.course_name  },
+        { label: "Week / Assignment", value: info.week         },
+    ];
 
-    const div =
-        document.createElement("div");
+    const fieldHtml = fields.map(f => `
+        <div class="field">
+            <div class="field-label">${f.label}</div>
+            <div class="field-value ${f.value ? "" : "empty"}">${f.value ? esc(f.value) : "Not detected"}</div>
+        </div>
+    `).join("");
 
-    div.innerText =
-        text;
-
-    return div.innerHTML;
-
+    wrap.innerHTML = `
+        <div class="sec-label">Page 1 — Cover Page</div>
+        <div class="card">
+            <div class="card-hdr">
+                <span>📋</span>
+                <span class="card-hdr-title">Student Information</span>
+                <span class="card-hdr-badge">Auto-Extracted</span>
+            </div>
+            <div class="cover-fields">
+                <div class="fields-title">Extracted Fields</div>
+                <div class="field-grid">${fieldHtml}</div>
+            </div>
+            ${coverWT ? `
+            <div class="cover-qwen">
+                <div class="cover-qwen-title">Qwen Page Analysis <span class="qwen-tag">QWEN</span></div>
+                <div class="qwen-grid">
+                    <div class="qwen-cell">
+                        <div class="qwen-cell-label">Writing Type</div>
+                        <span class="badge-wt ${coverWT.toLowerCase()}">${coverWT}</span>
+                    </div>
+                    <div class="qwen-cell">
+                        <div class="qwen-cell-label">Solution Status</div>
+                        <span class="badge-ss ${coverSS.toLowerCase().replace('_','-')}">${coverSS.replace('_',' ')}</span>
+                    </div>
+                    <div class="qwen-cell">
+                        <div class="qwen-cell-label">Confidence</div>
+                        <div class="qwen-confidence">${coverConf}%</div>
+                    </div>
+                    <div class="qwen-cell">
+                        <div class="qwen-cell-label">Reason</div>
+                        <div class="qwen-reason">${esc(coverReason) || '—'}</div>
+                    </div>
+                </div>
+            </div>
+            ` : ""}
+        </div>
+    `;
+    return wrap;
 }
+
+
+/* ─── Section 2: Overall verdict ─── */
+function verdictBanner(data) {
+    const s  = data.summary;
+    const v  = (data.assignment_verdict || "").toLowerCase().replace(" ", "-");
+    const { icon, desc } = verdictMeta(v);
+
+    const wrap = document.createElement("div");
+    wrap.innerHTML = `
+        <div class="sec-label">Overall Assignment Verdict</div>
+        <div class="verdict ${v}">
+            <div class="verdict-icon">${icon}</div>
+            <div class="verdict-body">
+                <div class="verdict-label">Verdict</div>
+                <div class="verdict-status">${esc(data.assignment_verdict)}</div>
+                <div class="verdict-desc">${desc}</div>
+            </div>
+            <div class="verdict-stats">
+                <div class="vs"><div class="vs-val">${s.total_pages}</div><div class="vs-lbl">Pages</div></div>
+                <div class="vs"><div class="vs-val">${s.handwritten_pages}</div><div class="vs-lbl">Handwritten</div></div>
+                <div class="vs"><div class="vs-val">${s.typed_pages}</div><div class="vs-lbl">Typed</div></div>
+                <div class="vs"><div class="vs-val">${s.blank_pages}</div><div class="vs-lbl">Blank</div></div>
+                <div class="vs"><div class="vs-val">${s.total_words}</div><div class="vs-lbl">Words</div></div>
+            </div>
+        </div>
+    `;
+    return wrap;
+}
+
+
+/* ─── Section 3: Per-page cards ─── */
+function pagesSection(pages) {
+    const wrap = document.createElement("div");
+
+    const cards = pages.map(p => {
+        const type = (p.type || "blank").toLowerCase();
+        const conf = Math.round((p.ocr_confidence || p.confidence || 0) * 100);
+        const text = p.extracted_text || "";
+        const wt = p.writing_type || "BLANK";
+        const ss = p.solution_status || "BLANK";
+        const qConf = p.qwen_confidence || 0;
+        const qReason = p.qwen_reason || "";
+        return `
+            <div class="pg-card">
+
+                <div class="pg-card-top">
+                    <span class="pg-num">Page ${p.page_number}</span>
+                    <span class="badge ${type}">${cap(type)}</span>
+                </div>
+
+                <div class="pg-stats">
+                    <div class="pstat">
+                        <div class="pstat-label">Words</div>
+                        <div class="pstat-value">${p.ocr_words || p.words || 0}</div>
+                    </div>
+                    <div class="pstat">
+                        <div class="pstat-label">Characters</div>
+                        <div class="pstat-value">${p.ocr_characters || p.characters || 0}</div>
+                    </div>
+                    <div class="pstat">
+                        <div class="pstat-label">Ink %</div>
+                        <div class="pstat-value">${p.ink_percentage}%</div>
+                    </div>
+                    <div class="pstat">
+                        <div class="pstat-label">Confidence</div>
+                        <div class="pstat-value">${conf}%</div>
+                    </div>
+                </div>
+
+                ${text ? `
+                <div class="pg-text-section">
+                    <div class="pg-text-label">Extracted Text</div>
+                    <div class="pg-text">${esc(text)}</div>
+                </div>
+                ` : ""}
+
+                <div class="pg-verdict">
+                    <span class="pg-verdict-label">Page Verdict</span>
+                    <span class="badge-lg ${type}">${cap(type)}</span>
+                </div>
+
+                <div class="qwen-section">
+                    <div class="qwen-section-title">Qwen Page Analysis <span class="qwen-tag">QWEN</span></div>
+                    <div class="qwen-grid">
+                        <div class="qwen-cell">
+                            <div class="qwen-cell-label">Writing Type</div>
+                            <span class="badge-wt ${wt.toLowerCase()}">${wt}</span>
+                        </div>
+                        <div class="qwen-cell">
+                            <div class="qwen-cell-label">Solution Status</div>
+                            <span class="badge-ss ${ss.toLowerCase().replace('_','-')}">${ss.replace('_',' ')}</span>
+                        </div>
+                        <div class="qwen-cell">
+                            <div class="qwen-cell-label">Confidence</div>
+                            <div class="qwen-confidence">${qConf}%</div>
+                        </div>
+                        <div class="qwen-cell">
+                            <div class="qwen-cell-label">Reason</div>
+                            <div class="qwen-reason">${esc(qReason) || '\u2014'}</div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        `;
+    }).join("");
+
+    wrap.innerHTML = `
+        <div class="sec-label">Assignment Pages</div>
+        <div class="pages-list">${cards}</div>
+    `;
+    return wrap;
+}
+
+
+/* ─── Verdict meta ─── */
+function verdictMeta(v) {
+    if (v === "handwritten")  return { icon: "✅", desc: "Assignment is handwritten. Good submission." };
+    if (v === "typed")        return { icon: "🖥️",  desc: "Typed content detected. Assignment may not be handwritten." };
+    if (v === "not-solved")   return { icon: "⚠️",  desc: "Insufficient handwritten content. Assignment appears incomplete." };
+    if (v === "blank")        return { icon: "📭", desc: "All assignment pages appear blank." };
+    return { icon: "📄", desc: "Could not determine status." };
+}
+
+
+/* ─── Utils ─── */
+function esc(s) { const d = document.createElement("div"); d.appendChild(document.createTextNode(String(s||""))); return d.innerHTML; }
+function cap(s) { return s ? s[0].toUpperCase() + s.slice(1) : ""; }
 
 </script>
-
 </body>
-
 </html>
